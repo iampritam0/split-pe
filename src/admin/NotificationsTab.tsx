@@ -7,13 +7,16 @@ import { db, functions } from "./firebase";
 import NotifyComposer from "./NotifyComposer";
 import { AUDIENCES, TEMPLATES } from "./notifyTemplates";
 import type { AudienceKey, Template } from "./notifyTemplates";
+import ScreenSelect from "./ScreenSelect";
+import { screenLabel } from "./notifyScreens";
+import type { ScreenKey } from "./notifyScreens";
 import useUsers from "./useUsers";
 import { TAGLINE, pushSummary, sendNotification } from "./users";
 import type { NotifyAudience, Receipts, UserRow } from "./users";
 
 const cancelScheduled = httpsCallable<{ id: string }, { cancelled: boolean }>(functions, "adminCancelScheduled");
 
-type Campaign = { id: string; title: string; body: string; source: string; recipients: number; pushed: number; receipts?: Receipts; sendErrors?: Record<string, number>; byPhone?: string; sentAt?: Timestamp };
+type Campaign = { id: string; title: string; body: string; source: string; screen?: string | null; recipients: number; pushed: number; receipts?: Receipts; sendErrors?: Record<string, number>; byPhone?: string; sentAt?: Timestamp };
 const SOURCE_LABEL: Record<string, string> = {
   manual: "Sent from panel",
   scheduled: "Scheduled",
@@ -25,7 +28,7 @@ const SOURCE_LABEL: Record<string, string> = {
   dailyReminder: "Automation · Daily reminder",
 };
 type Segment = { list: UserRow[]; withPush: number };
-type Scheduled = { id: string; title: string; body: string; audience: string; uids?: string[] | null; sendAt?: Timestamp; status: string; createdByPhone?: string };
+type Scheduled = { id: string; title: string; body: string; screen?: string | null; audience: string; uids?: string[] | null; sendAt?: Timestamp; status: string; createdByPhone?: string };
 
 const GROUPS = ["Everyone", "Active", "Not active", "Other"] as const;
 const CATEGORIES = ["All", ...new Set(TEMPLATES.map((t) => t.category))];
@@ -42,6 +45,7 @@ function TemplateCard({ template, segments, ready, onEdit }: {
   onEdit: (t: Template, audience: AudienceKey) => void;
 }) {
   const [audience, setAudience] = useState<AudienceKey>(template.audience);
+  const [screen, setScreen] = useState<ScreenKey>(template.screen || "");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const seg = segments[audience];
@@ -50,11 +54,11 @@ function TemplateCard({ template, segments, ready, onEdit }: {
 
   const send = async () => {
     if (!target) return;
-    if (!window.confirm(`Send “${template.title}” to ${audienceLabel} (${plural(seg.list.length)})?\n\n${template.body}\n\nThis can't be recalled.`)) return;
+    if (!window.confirm(`Send “${template.title}” to ${audienceLabel} (${plural(seg.list.length)})?\n\n${template.body}\n\nTap opens: ${screenLabel(screen)}\nThis can't be recalled.`)) return;
     setSending(true);
     setResult(null);
     try {
-      const { data } = await sendNotification({ title: template.title, body: template.body, ...target });
+      const { data } = await sendNotification({ title: template.title, body: template.body, ...(screen ? { screen } : {}), ...target });
       setResult({ ok: !data.receipts?.failed && !data.pushFailed, text: `Sent to ${plural(data.recipients)}. Push: ${pushSummary(data.pushed, data.receipts, data.sendErrors)}` });
     } catch (err) {
       setResult({ ok: false, text: (err as Error).message || "Could not send." });
@@ -78,12 +82,13 @@ function TemplateCard({ template, segments, ready, onEdit }: {
           <option key={a.key} value={a.key}>{a.label} ({ready ? segments[a.key].list.length : "…"})</option>
         ))}
       </select>
+      <ScreenSelect value={screen} onChange={setScreen} className="mb-2 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-ink outline-none" />
       {result && <p className={`mb-2 rounded-lg px-2 py-1.5 text-xs ${result.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{result.text}</p>}
       <div className="flex gap-2">
         <button onClick={send} disabled={!target || sending} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-splitpe-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send to {ready ? plural(seg.list.length) : "…"}
         </button>
-        <button onClick={() => onEdit(template, audience)} className="rounded-lg border border-slate-200 px-3 py-2 text-ink-soft hover:bg-slate-50" aria-label="Edit before sending" title="Edit before sending">
+        <button onClick={() => onEdit({ ...template, screen }, audience)} className="rounded-lg border border-slate-200 px-3 py-2 text-ink-soft hover:bg-slate-50" aria-label="Edit before sending" title="Edit before sending">
           <Pencil size={14} />
         </button>
       </div>
@@ -100,7 +105,7 @@ export default function NotificationsTab() {
   const { users, now, error: loadError } = useUsers();
   const [audience, setAudience] = useState<AudienceKey>("all");
   const [category, setCategory] = useState("All");
-  const [draft, setDraft] = useState<{ key: number; title: string; body: string }>({ key: 0, title: "", body: "" });
+  const [draft, setDraft] = useState<{ key: number; title: string; body: string; screen: ScreenKey }>({ key: 0, title: "", body: "", screen: "" });
   const [history, setHistory] = useState<Campaign[] | null>(null);
   const [opens, setOpens] = useState<Record<string, number>>({});
   const composerRef = useRef<HTMLDivElement>(null);
@@ -160,7 +165,7 @@ export default function NotificationsTab() {
   const current = segments[audience];
   const editTemplate = (t: Template, a: AudienceKey) => {
     setAudience(a);
-    setDraft((d) => ({ key: d.key + 1, title: t.title, body: t.body }));
+    setDraft((d) => ({ key: d.key + 1, title: t.title, body: t.body, screen: t.screen || "" }));
     composerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const templates = TEMPLATES.filter((t) => category === "All" || t.category === category);
@@ -220,6 +225,7 @@ export default function NotificationsTab() {
             key={draft.key}
             initialTitle={draft.title}
             initialBody={draft.body}
+            initialScreen={draft.screen}
             target={ready ? toTarget(audience, current) : null}
             scheduleAs={{ audience }}
             label={`${AUDIENCES.find((a) => a.key === audience)!.label} (${plural(current.list.length)})`}
@@ -242,7 +248,7 @@ export default function NotificationsTab() {
                 <p className="break-words text-sm text-ink-soft">{c.body}</p>
                 <p className="mt-1 text-xs text-ink-soft">
                   {c.sendAt?.toDate().toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · to{" "}
-                  {c.audience === "uids" ? `${c.uids?.length ?? 0} selected users` : AUDIENCES.find((a) => a.key === c.audience)?.label || c.audience}
+                  {c.audience === "uids" ? `${c.uids?.length ?? 0} selected users` : AUDIENCES.find((a) => a.key === c.audience)?.label || c.audience} · opens {screenLabel(c.screen)}
                 </p>
               </div>
               <button onClick={() => cancel(c)} disabled={cancelling === c.id} className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-ink-soft hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
@@ -269,6 +275,7 @@ export default function NotificationsTab() {
               <li key={c.id} className="rounded-2xl bg-white p-4 shadow-soft">
                 <p className="flex items-start gap-2 font-medium text-ink"><Megaphone size={14} className="mt-1 shrink-0 text-amber-600" /> <span className="min-w-0 break-words">{c.title}</span></p>
                 <p className="mt-0.5 line-clamp-2 text-xs text-ink-soft">{SOURCE_LABEL[c.source] || c.source} · {c.body}</p>
+                {c.screen && <p className="mt-0.5 text-xs text-splitpe-700">Opens {screenLabel(c.screen)}</p>}
                 <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center">
                   <div>
                     <p className="text-[11px] text-ink-soft">Sent to</p>
@@ -303,6 +310,7 @@ export default function NotificationsTab() {
                     <td className="px-4 py-3">
                       <p className="flex items-center gap-2 font-medium text-ink"><Megaphone size={14} className="shrink-0 text-amber-600" /> {c.title}</p>
                       <p className="truncate text-xs text-ink-soft">{SOURCE_LABEL[c.source] || c.source} · {c.body}</p>
+                      {c.screen && <p className="text-xs text-splitpe-700">Opens {screenLabel(c.screen)}</p>}
                     </td>
                     <td className="px-3 py-3 text-right text-ink">{c.recipients.toLocaleString("en-IN")}</td>
                     <td className="px-3 py-3 text-right text-ink" title={pushSummary(c.pushed, c.receipts, c.sendErrors)}>

@@ -6,8 +6,11 @@ import logo from "../assets/logo-mark.png";
 import { functions, storage } from "./firebase";
 import { TAGLINE, pushSummary, sendNotification } from "./users";
 import type { NotifyAudience } from "./users";
+import ScreenSelect from "./ScreenSelect";
+import { screenLabel } from "./notifyScreens";
+import type { ScreenKey } from "./notifyScreens";
 
-const scheduleNotification = httpsCallable<{ title: string; body: string; image?: string; sendAt: number; audience: string; uids?: string[] }, { id: string }>(
+const scheduleNotification = httpsCallable<{ title: string; body: string; image?: string; screen?: string; sendAt: number; audience: string; uids?: string[] }, { id: string }>(
   functions,
   "adminScheduleNotification"
 );
@@ -36,7 +39,7 @@ const uploadImage = async (file: File) => {
  * big picture on Android; iOS shows it only once the app ships a
  * Notification Service Extension.
  */
-export default function NotifyComposer({ target, label, onSent, compact = false, initialTitle = "", initialBody = "", scheduleAs }: {
+export default function NotifyComposer({ target, label, onSent, compact = false, initialTitle = "", initialBody = "", initialScreen = "", scheduleAs }: {
   /** Who gets it; null disables sending (e.g. an empty audience). */
   target: NotifyAudience | null;
   /** "12 users" — shown on the button and in the confirm prompt. */
@@ -47,6 +50,8 @@ export default function NotifyComposer({ target, label, onSent, compact = false,
   /** Pre-filled text, e.g. from a template — remount (key) to apply a new one. */
   initialTitle?: string;
   initialBody?: string;
+  /** Screen the tap opens (notifyScreens.tsx), e.g. from a template. */
+  initialScreen?: ScreenKey;
   /**
    * Enables "Schedule for later". A segment key is re-evaluated when it
    * sends (SplitPe repo: AUDIENCE_TESTS); "uids" sends to a fixed list.
@@ -57,6 +62,7 @@ export default function NotifyComposer({ target, label, onSent, compact = false,
   const [when, setWhen] = useState(() => localInput(Date.now() + 60 * 60 * 1000));
   const [title, setTitle] = useState(initialTitle);
   const [body, setBody] = useState(initialBody);
+  const [screen, setScreen] = useState<ScreenKey>(initialScreen);
   // The picked file plus an object URL for the previews (revoked on clear).
   const [image, setImageState] = useState<{ file: File; url: string } | null>(null);
   const setImage = (file: File | null) =>
@@ -87,13 +93,13 @@ export default function NotifyComposer({ target, label, onSent, compact = false,
       return;
     }
     const at = new Date(sendAt).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-    if (!window.confirm(`Schedule “${title.trim()}” for ${at} to ${label}?\n\nYou can cancel it until then.`)) return;
+    if (!window.confirm(`Schedule “${title.trim()}” for ${at} to ${label}?\nTap opens: ${screenLabel(screen)}\n\nYou can cancel it until then.`)) return;
     setSending(true);
     setError("");
     setNotice("");
     try {
       const imageUrl = image ? await uploadImage(image.file) : undefined;
-      await scheduleNotification({ title: title.trim(), body: body.trim(), image: imageUrl, sendAt, ...scheduleAs });
+      await scheduleNotification({ title: title.trim(), body: body.trim(), image: imageUrl, ...(screen ? { screen } : {}), sendAt, ...scheduleAs });
       const summary = `Scheduled for ${at}. It goes out within 15 minutes of that time.`;
       setNotice(summary);
       setTitle("");
@@ -109,13 +115,13 @@ export default function NotifyComposer({ target, label, onSent, compact = false,
 
   const send = async () => {
     if (!target || !ready) return;
-    if (!window.confirm(`Send “${title.trim()}” to ${label}?\n\nIt appears in their Notifications and as a push on phones that allow it. This can't be recalled.`)) return;
+    if (!window.confirm(`Send “${title.trim()}” to ${label}?\nTap opens: ${screenLabel(screen)}\n\nIt appears in their Notifications and as a push on phones that allow it. This can't be recalled.`)) return;
     setSending(true);
     setError("");
     setNotice("");
     try {
       const imageUrl = image ? await uploadImage(image.file) : undefined;
-      const { data } = await sendNotification({ title: title.trim(), body: body.trim(), image: imageUrl, ...target });
+      const { data } = await sendNotification({ title: title.trim(), body: body.trim(), image: imageUrl, ...(screen ? { screen } : {}), ...target });
       const summary = `Sent to ${data.recipients} user${data.recipients === 1 ? "" : "s"} (in-app). Push: ${pushSummary(data.pushed, data.receipts, data.sendErrors)}`;
       if (data.receipts?.failed || data.pushFailed) setError(summary);
       else setNotice(summary);
@@ -165,6 +171,11 @@ export default function NotifyComposer({ target, label, onSent, compact = false,
             <input type="file" accept="image/*" className="hidden" onChange={(e) => { pickImage(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
         )}
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium text-ink">Opens on tap</span>
+          <ScreenSelect value={screen} onChange={setScreen} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-splitpe-600" />
+          <span className="mt-1 block text-xs text-ink-soft">The screen the app opens when they tap the push or the in-app notification.</span>
+        </label>
         {error && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{error}</p>}
         {notice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
         {scheduleAs && (
@@ -204,6 +215,7 @@ export default function NotifyComposer({ target, label, onSent, compact = false,
             {imagePreview && <img src={imagePreview} alt="" className="mt-2 aspect-[2/1] w-full rounded-lg object-cover" />}
           </div>
         </div>
+        <p className="mt-3 text-xs text-slate-400">Tap opens → <span className="font-medium text-slate-200">{screenLabel(screen)}</span></p>
       </div>
     </div>
   );

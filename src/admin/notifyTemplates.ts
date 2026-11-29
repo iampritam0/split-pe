@@ -26,31 +26,35 @@ export const AUDIENCES: { key: AudienceKey; label: string; hint: string; group: 
   { key: "new7d", group: "Other", label: "New this week", hint: "Signed up in the last 7 days", test: (p, now) => !!p.createdAt && now - p.createdAt < 7 * DAY_MS },
 ];
 
-export type Template = { id: string; category: string; title: string; body: string; audience: AudienceKey };
+import type { ScreenKey } from "./notifyScreens";
+
+/** `screen`: what a tap opens in the app (notifyScreens.tsx); omitted = Notifications list. */
+export type Template = { id: string; category: string; title: string; body: string; audience: AudienceKey; screen?: ScreenKey };
 
 /** Ready-made messages — each suggests the audience it was written for. */
 export const TEMPLATES: Template[] = [
   // Win-back
-  { id: "miss-you", category: "Win back", audience: "inactive7d", title: "We miss you! 👋", body: "Your friends are still splitting bills on SplitPe. Open the app to see if anyone owes you money." },
-  { id: "pending-check", category: "Win back", audience: "inactive2d", title: "Any pending balances? 🤔", body: "It has been 2 days! Open SplitPe and check your pending balances — settle up in seconds." },
-  { id: "come-back-30", category: "Win back", audience: "inactive30d", title: "It's been a while 💙", body: "SplitPe has new features waiting for you. Split your next trip, dinner or rent the easy way." },
+  { id: "miss-you", screen: "balances", category: "Win back", audience: "inactive7d", title: "We miss you! 👋", body: "Your friends are still splitting bills on SplitPe. Open the app to see if anyone owes you money." },
+  { id: "pending-check", screen: "balances", category: "Win back", audience: "inactive2d", title: "Any pending balances? 🤔", body: "It has been 2 days! Open SplitPe and check your pending balances — settle up in seconds." },
+  { id: "come-back-30", screen: "features", category: "Win back", audience: "inactive30d", title: "It's been a while 💙", body: "SplitPe has new features waiting for you. Split your next trip, dinner or rent the easy way." },
 
   // Reminders
-  { id: "add-expenses", category: "Reminder", audience: "active2d", title: "Add today's expenses ✍️", body: "Spent on food, cab or groceries with friends? Add it now so nobody forgets later." },
-  { id: "settle-weekend", category: "Reminder", audience: "active7d", title: "Weekend settle-up time 💸", body: "Clear your dues before the weekend. Open SplitPe and settle up with one tap." },
-  { id: "month-end", category: "Reminder", audience: "all", title: "Month-end settle-up 📅", body: "Rent, bills, trips — settle all your shared expenses before the month ends." },
+  { id: "add-expenses", screen: "add_expense", category: "Reminder", audience: "active2d", title: "Add today's expenses ✍️", body: "Spent on food, cab or groceries with friends? Add it now so nobody forgets later." },
+  { id: "settle-weekend", screen: "balances", category: "Reminder", audience: "active7d", title: "Weekend settle-up time 💸", body: "Clear your dues before the weekend. Open SplitPe and settle up with one tap." },
+  { id: "month-end", screen: "balances", category: "Reminder", audience: "all", title: "Month-end settle-up 📅", body: "Rent, bills, trips — settle all your shared expenses before the month ends." },
 
   // Onboarding
-  { id: "welcome", category: "Onboarding", audience: "new7d", title: "Welcome to SplitPe 🎉", body: "Create your first group, add friends and split bills without the awkward maths." },
-  { id: "first-group", category: "Onboarding", audience: "new7d", title: "Create your first group 👥", body: "Trip, flat or office lunch — make a group and SplitPe keeps track of who owes whom." },
-  { id: "invite", category: "Onboarding", audience: "active7d", title: "Invite your friends 🤝", body: "Splitting is better together. Invite your friends to SplitPe and settle up instantly." },
+  { id: "welcome", screen: "create_group", category: "Onboarding", audience: "new7d", title: "Welcome to SplitPe 🎉", body: "Create your first group, add friends and split bills without the awkward maths." },
+  { id: "first-group", screen: "create_group", category: "Onboarding", audience: "new7d", title: "Create your first group 👥", body: "Trip, flat or office lunch — make a group and SplitPe keeps track of who owes whom." },
+  { id: "invite", screen: "invite", category: "Onboarding", audience: "active7d", title: "Invite your friends 🤝", body: "Splitting is better together. Invite your friends to SplitPe and settle up instantly." },
 
   // Updates
   { id: "update", category: "App update", audience: "all", title: "New update available 🚀", body: "We've made SplitPe faster and fixed bugs. Update the app from the Play Store to get the latest." },
-  { id: "new-feature", category: "App update", audience: "all", title: "Something new in SplitPe ✨", body: "We just shipped a new feature to make splitting even easier. Open the app to try it out!" },
+  { id: "recurring-launch", screen: "recurring", category: "App update", audience: "active7d", title: "Rent har mahine apne aap 🔁", body: "New in SplitPe: set rent, WiFi or maid to repeat and we'll add it every month for you. Free, no subscription." },
+  { id: "new-feature", screen: "features", category: "App update", audience: "all", title: "Something new in SplitPe ✨", body: "We just shipped a new feature to make splitting even easier. Open the app to try it out!" },
 
   // Festive
-  { id: "diwali", category: "Festival", audience: "all", title: "Happy Diwali 🪔", body: "Team SplitPe wishes you and your family a bright and joyful Diwali. Celebrate together, split easily!" },
-  { id: "holi", category: "Festival", audience: "all", title: "Happy Holi 🎨", body: "Let the colours fly, not the bills! Enjoy Holi with friends — SplitPe will handle the bills." },
-  { id: "new-year", category: "Festival", audience: "all", title: "Happy New Year 🎆", body: "New year, zero pending dues! Start fresh by settling up with your friends on SplitPe." },
+  { id: "diwali", screen: "home", category: "Festival", audience: "all", title: "Happy Diwali 🪔", body: "Team SplitPe wishes you and your family a bright and joyful Diwali. Celebrate together, split easily!" },
+  { id: "holi", screen: "home", category: "Festival", audience: "all", title: "Happy Holi 🎨", body: "Let the colours fly, not the bills! Enjoy Holi with friends — SplitPe will handle the bills." },
+  { id: "new-year", screen: "balances", category: "Festival", audience: "all", title: "Happy New Year 🎆", body: "New year, zero pending dues! Start fresh by settling up with your friends on SplitPe." },
 ];
