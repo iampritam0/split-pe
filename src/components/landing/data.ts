@@ -86,7 +86,7 @@ export const FEATURES: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "globe",
     title: "Multi-currency trips",
-    text: "Bangkok, Dubai or Bali — add expenses in any currency and SplitPe converts them for a clean settle-up.",
+    text: "Dubai, Singapore or London — add expenses in USD, EUR, GBP, AED, SGD or AUD and SplitPe converts them to rupees for a clean settle-up.",
   },
 ];
 

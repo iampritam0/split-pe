@@ -75,6 +75,9 @@ export default function LandingHeader() {
               {"badge" in l && <span className="nav-new">{l.badge}</span>}
             </a>
           ))}
+          <a href="/blog/" className="nav-item">
+            Blog
+          </a>
           <Link to="/support" className="nav-item">
             Support
           </Link>
@@ -108,6 +111,10 @@ export default function LandingHeader() {
                   <Icon name="chev" />
                 </a>
               ))}
+              <a href="/blog/" className="mm-link" onClick={close}>
+                Blog
+                <Icon name="chev" />
+              </a>
               <Link to="/support" className="mm-link" onClick={close}>
                 Support
                 <Icon name="chev" />

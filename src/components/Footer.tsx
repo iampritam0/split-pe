@@ -13,6 +13,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
       { label: "How it works", to: "/#how-it-works" },
       { label: "Upcoming features", to: "/#upcoming" },
       { label: "FAQ", to: "/#faq" },
+      { label: "Blog", href: "/blog/" },
       { label: "Get the app", href: PLAY_STORE_URL },
     ],
   },
