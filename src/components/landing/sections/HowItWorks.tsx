@@ -2,10 +2,10 @@ import Icon from "../Icon";
 import { CATEGORIES, STEPS, USE_CASES } from "../data";
 import SectionHead from "./SectionHead";
 
-function UseChip({ cat, title, text }: (typeof USE_CASES)[number]) {
+function UseChip({ cat, title, text, href, copy }: (typeof USE_CASES)[number] & { copy?: boolean }) {
   const c = CATEGORIES[cat];
-  return (
-    <div className="use-chip glass-tile">
+  const body = (
+    <>
       <span className="use-ic" style={{ color: c.fg, background: c.bg }}>
         <Icon name={c.icon} />
       </span>
@@ -13,7 +13,15 @@ function UseChip({ cat, title, text }: (typeof USE_CASES)[number]) {
         <b>{title}</b>
         <small>{text}</small>
       </span>
-    </div>
+    </>
+  );
+  // Chips with a guide link to it; the second (looping) copy stays out of the tab order.
+  return href ? (
+    <a className="use-chip glass-tile" href={href} tabIndex={copy ? -1 : undefined} aria-hidden={copy || undefined}>
+      {body}
+    </a>
+  ) : (
+    <div className="use-chip glass-tile" aria-hidden={copy || undefined}>{body}</div>
   );
 }
 
@@ -46,7 +54,7 @@ export default function HowItWorks() {
         <div data-drift="-220">
           <div className="uses-track">
             {[...USE_CASES, ...USE_CASES].map((u, i) => (
-              <UseChip key={i} {...u} />
+              <UseChip key={i} {...u} copy={i >= USE_CASES.length} />
             ))}
           </div>
         </div>

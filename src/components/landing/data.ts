@@ -61,12 +61,22 @@ export const FEATURES: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "users",
     title: "Groups for everything",
-    text: "Goa trip, Flat 302, office lunch gang — make as many groups as you like and add friends straight from your contacts.",
+    text: "Goa trip, Flat 302, office lunch gang — make as many groups as you like and add friends from your contacts, even ones who haven’t installed SplitPe yet.",
   },
   {
     icon: "receipt",
     title: "Split it your way",
-    text: "Split equally or set custom amounts for who-had-what. Whoever paid, SplitPe works out who owes whom — no calculator needed.",
+    text: "Equally, exact amounts, percentages, shares or item by item. Whoever paid, SplitPe works out who owes whom — no calculator needed.",
+  },
+  {
+    icon: "check",
+    title: "Choose who's in it",
+    text: "Everyone in the group is selected by default. Skipped the paragliding, or it's their birthday? One tap takes them out of that expense.",
+  },
+  {
+    icon: "home",
+    title: "Split by shares",
+    text: "Rent 60:40, or two families on one trip — give each person a number of shares and SplitPe splits in that ratio.",
   },
   {
     icon: "swap",
@@ -87,6 +97,11 @@ export const FEATURES: { icon: IconName; title: string; text: string }[] = [
     icon: "globe",
     title: "Multi-currency trips",
     text: "Dubai, Singapore or London — add expenses in USD, EUR, GBP, AED, SGD or AUD and SplitPe converts them to rupees for a clean settle-up.",
+  },
+  {
+    icon: "zap",
+    title: "Smart categories",
+    text: "Type “petrol”, “sabzi”, “kiraya” or “Rapido” and the category is picked for you. Choose one yourself and SplitPe keeps your choice.",
   },
 ];
 
@@ -111,15 +126,17 @@ export const STEPS: { title: string; text: string; chip: string; icon: IconName 
   },
 ];
 
-export const USE_CASES: { cat: string; title: string; text: string }[] = [
-  { cat: "travel", title: "Trips", text: "Hotels, cabs, scooty rent" },
-  { cat: "rent", title: "Flatmates", text: "Rent, Wi-Fi, maid, groceries" },
+export const USE_CASES: { cat: string; title: string; text: string; href?: string }[] = [
+  { cat: "travel", title: "Trips", text: "Hotels, cabs, scooty rent", href: "/blog/split-trip-expenses-with-friends/" },
+  { cat: "rent", title: "Flatmates", text: "Rent, Wi-Fi, maid, groceries", href: "/blog/roommate-expense-sharing/" },
   { cat: "chai", title: "Office chai", text: "Daily ₹20 adds up" },
-  { cat: "food", title: "Dinners", text: "Pizza night, birthdays" },
+  { cat: "food", title: "Birthday parties", text: "Dinner, cake, decorations" },
+  { cat: "group", title: "Family trips", text: "Two families, fair shares" },
   { cat: "movie", title: "Movies & events", text: "Tickets, popcorn, parking" },
   { cat: "grocery", title: "Groceries", text: "Monthly ration run" },
-  { cat: "cab", title: "Cab shares", text: "Airport rides, late nights" },
+  { cat: "cab", title: "Office carpool", text: "Petrol, toll, parking" },
   { cat: "bills", title: "Bills", text: "Electricity, OTT, recharge" },
+  { cat: "settle", title: "Turf & sports", text: "Weekly booking, split fair", href: "/blog/split-turf-booking-cost-with-friends/" },
 ];
 
 // `icon` (a sprite symbol) is shown instead of `emoji` when set.
