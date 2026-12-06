@@ -19,6 +19,7 @@ type Message = { title: string; body: string; day?: number };
 type Config = {
   enabled: boolean;
   hour: number;
+  hour2?: number; // dailyReminder only: second send hour, -1 = off
   messages: Message[];
   cooldownDays?: number;
   maxReminders?: number;
@@ -133,11 +134,11 @@ const SPECS: Record<Id, {
   dailyReminder: {
     title: "Daily reminder",
     icon: BellRing,
-    what: (c) => `Every signed-in user gets one nudge a day at ${hourLabel(c.hour)} — add today's expenses, create a group, invite friends, settle up. No cap. It's the catch-all: anyone who already got (or will get later today) another automation is skipped that day, and so is anyone who turned off “Daily reminder”.`,
+    what: (c) => `Every signed-in user gets a nudge at a random time between ${windowLabel(c.hour)}${hasSecond(c) ? `, and another between ${windowLabel(c.hour2!)}` : ""} — a different message each time, in turn. No cap. It's the catch-all: on days another automation reaches someone, they get only that one, and anyone who turned off “Daily reminder” is skipped.`,
     fields: [],
     vars: "{name} first name",
     defaults: {
-      enabled: false, hour: 19,
+      enabled: false, hour: 12, hour2: 19,
       messages: [
         { title: "{name}, did you add today's expenses? 📝", body: "Tea, a cab or dinner — whatever you shared today, add it to SplitPe in 10 seconds." },
         { title: "Daily check-in ⏰", body: "Spent anything with friends today? Add it now so nobody forgets who paid." },
@@ -176,6 +177,11 @@ const LEGACY_TEXT: Record<string, string> = {
 const englishOf = (text: string) => Object.entries(LEGACY_TEXT).reduce((t, [old, now]) => t.split(old).join(now), text);
 
 const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString("en-IN", { hour: "numeric", hour12: true });
+const windowLabel = (h: number) => `${hourLabel(h)} and ${hourLabel((h + 1) % 24)}`;
+const hasSecond = (c: Config) => typeof c.hour2 === "number" && c.hour2 >= 0 && c.hour2 !== c.hour;
+/** "daily, 12 pm & 7 pm" — the schedule line under a card's title. */
+const scheduleLabel = (id: Id, c: Config) =>
+  `${id === "weeklySummary" ? `${WEEKDAYS[c.weekday ?? 0]}s, ` : "daily, "}${hourLabel(c.hour)}${hasSecond(c) ? ` & ${hourLabel(c.hour2!)}` : ""}`;
 
 function merge(id: Id, stored: Partial<Config> | undefined): Config {
   const d = SPECS[id].defaults;
@@ -183,6 +189,8 @@ function merge(id: Id, stored: Partial<Config> | undefined): Config {
   for (const key of Object.keys(d) as (keyof Config)[]) {
     if (key !== "messages" && stored?.[key] !== undefined && typeof stored[key] === typeof d[key]) (out as Record<string, unknown>)[key] = stored[key];
   }
+  // An old save with no second time (or the same one twice) shows it as off.
+  if (id === "dailyReminder" && stored && (typeof stored.hour2 !== "number" || stored.hour2 === out.hour)) out.hour2 = -1;
   out.messages = (Array.isArray(stored?.messages) && stored.messages.length ? stored.messages : d.messages).map((m) => ({ ...m, title: englishOf(m.title), body: englishOf(m.body) }));
   return out;
 }
@@ -222,8 +230,8 @@ function AutomationCard({ id, initial, onSaved }: { id: Id; initial: Config; onS
       setCfg(clean);
       setSaved(JSON.stringify(clean));
       onSaved(clean);
-      logAdminAction("automation", `${spec.title} ${clean.enabled ? "on" : "off"} — ${hourLabel(clean.hour)}${id === "weeklySummary" ? ` on ${WEEKDAYS[clean.weekday ?? 0]}s` : ""}`, `${clean.messages.length} messages`);
-      setNotice(clean.enabled ? `Saved. Runs daily at ${hourLabel(clean.hour)} IST${id === "weeklySummary" ? ` (${WEEKDAYS[clean.weekday ?? 0]}s only)` : ""}.` : "Saved. It's off.");
+      logAdminAction("automation", `${spec.title} ${clean.enabled ? "on" : "off"} — ${scheduleLabel(id, clean)}`, `${clean.messages.length} messages`);
+      setNotice(clean.enabled ? `Saved. Runs ${scheduleLabel(id, clean)} IST${id === "dailyReminder" ? " (random time within each hour)" : ""}.` : "Saved. It's off.");
     } catch (err) {
       setError((err as Error).message || "Could not save.");
     } finally {
@@ -268,7 +276,7 @@ function AutomationCard({ id, initial, onSaved }: { id: Id; initial: Config; onS
             {spec.title} <ChevronDown size={16} className={`text-ink-soft transition ${open ? "rotate-180" : ""}`} />
           </h3>
           <p className="text-sm text-ink-soft">
-            {cfg.enabled ? `On · ${id === "weeklySummary" ? `${WEEKDAYS[cfg.weekday ?? 0]}s, ` : "daily, "}${hourLabel(cfg.hour)} IST` : "Off"} · {cfg.messages.length} message{cfg.messages.length === 1 ? "" : "s"}
+            {cfg.enabled ? `On · ${scheduleLabel(id, cfg)} IST` : "Off"} · {cfg.messages.length} message{cfg.messages.length === 1 ? "" : "s"}
           </p>
         </button>
         {isSuper ? (
@@ -297,11 +305,22 @@ function AutomationCard({ id, initial, onSaved }: { id: Id; initial: Config; onS
 
           <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block">
-              <span className="mb-1 block text-sm font-medium text-ink">Send at (IST)</span>
+              <span className="mb-1 block text-sm font-medium text-ink">{id === "dailyReminder" ? "1st send (IST)" : "Send at (IST)"}</span>
               <select value={cfg.hour} disabled={!isSuper} onChange={(e) => set("hour", Number(e.target.value))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-splitpe-600">
-                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{id === "dailyReminder" ? `${hourLabel(h)} – ${hourLabel((h + 1) % 24)}` : hourLabel(h)}</option>)}
               </select>
+              {id === "dailyReminder" && <span className="mt-1 block text-xs text-ink-soft">Each person gets it at a random time in this hour.</span>}
             </label>
+            {id === "dailyReminder" && (
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium text-ink">2nd send (IST)</span>
+                <select value={cfg.hour2 ?? -1} disabled={!isSuper} onChange={(e) => set("hour2", Number(e.target.value))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-splitpe-600">
+                  <option value={-1}>Off — once a day</option>
+                  {Array.from({ length: 24 }, (_, h) => h).filter((h) => h !== cfg.hour).map((h) => <option key={h} value={h}>{`${hourLabel(h)} – ${hourLabel((h + 1) % 24)}`}</option>)}
+                </select>
+                <span className="mt-1 block text-xs text-ink-soft">Gets the next message in the list, so it's never the same text as the 1st.</span>
+              </label>
+            )}
             {id === "weeklySummary" && (
               <label className="block">
                 <span className="mb-1 block text-sm font-medium text-ink">On</span>
@@ -452,7 +471,7 @@ export default function AutomationsTab() {
       <h2 className="mb-1 font-heading text-2xl font-bold text-ink">Automations</h2>
       <p className="mb-2 text-sm text-ink-soft">Notifications the server sends on its own. Each runs once a day at its own time.</p>
       <p className="mb-6 rounded-xl bg-splitpe-50 px-3 py-2 text-sm text-splitpe-800">
-        <b>One a day, max.</b> No one gets more than one automated notification per day. If two are due the same day, the one higher in this list wins. Blocked accounts are always skipped.
+        <b>One a day, max.</b> No one gets more than one automated notification per day. If two are due the same day, the one higher in this list wins. The only exception is the Daily reminder's 2nd send, on days nothing else reached them. Blocked accounts are always skipped.
       </p>
       {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
